@@ -576,6 +576,35 @@
       .review-done h3 { font-family: "Noto Serif SC", serif; font-size: 1.35rem; margin: 0 0 8px; }
       .review-done p { color: var(--ink-soft); margin: 0 0 22px; }
 
+      /* ---------- 云端同步 ---------- */
+      .sync-status { font-size: 0.9rem; color: var(--ink-soft); margin: 0 0 12px; }
+      .sync-status strong { color: var(--teal); }
+      .sync-status.is-error strong { color: var(--red); }
+      .sync-code-box {
+        background: var(--paper-2);
+        border: 1px dashed var(--line);
+        border-radius: 12px;
+        padding: 12px 14px;
+        margin-bottom: 12px;
+      }
+      .sync-code-lab { font-size: 0.78rem; color: var(--ink-soft); margin-bottom: 4px; }
+      .sync-code {
+        font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+        font-size: 1.25rem;
+        font-weight: 700;
+        letter-spacing: 0.12em;
+        overflow-wrap: anywhere;
+        user-select: all;
+        -webkit-user-select: all;
+      }
+      .sync-code-hint { font-size: 0.8rem; color: var(--ink-soft); margin-top: 6px; }
+      .sync-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+      .sync-actions .btn { flex: 1 1 140px; min-height: 48px; }
+      .sync-join { display: flex; gap: 8px; margin-top: 10px; }
+      .sync-join .field { flex: 1; min-width: 0; text-transform: uppercase; letter-spacing: 0.08em; }
+      .sync-join .btn { flex: none; min-height: 48px; }
+      .sync-off-row { text-align: center; margin-top: 4px; }
+
       .foot-note { text-align: center; color: var(--ink-soft); font-size: 0.8rem; margin-top: 18px; }
       .backup-row { display: flex; gap: 8px; margin-top: 12px; }
       .backup-row .btn { flex: 1; background: var(--paper); border-color: var(--line); color: var(--ink-soft); font-weight: 500; font-size: 0.9rem; min-height: 44px; }
@@ -661,6 +690,37 @@
           </div>
         </section>
 
+        <section class="card" aria-label="云端同步">
+          <h2 class="section-title">云端同步 <span class="hint">换手机、换浏览器也能看到同一份记录</span></h2>
+          <p class="sync-status" id="sync-status">未开启 · 记录只保存在这台设备上</p>
+
+          <div id="sync-off">
+            <div class="sync-actions">
+              <button class="btn btn-teal" id="btn-sync-enable" type="button">开启云端同步</button>
+            </div>
+            <div class="sync-join">
+              <input class="field" id="sync-code-input" type="text" placeholder="已有同步码？填到这里"
+                     autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="输入已有同步码" />
+              <button class="btn" id="btn-sync-join" type="button">接入</button>
+            </div>
+          </div>
+
+          <div id="sync-on" hidden>
+            <div class="sync-code-box">
+              <div class="sync-code-lab">你的同步码（在新手机或新浏览器里填这个）</div>
+              <div class="sync-code" id="sync-code-text"></div>
+              <div class="sync-code-hint">记录会加密后存到云端。把同步码保存好，别发给别人——知道同步码的人就能看到这份记录。</div>
+            </div>
+            <div class="sync-actions">
+              <button class="btn btn-teal" id="btn-sync-copy" type="button">复制同步码</button>
+              <button class="btn" id="btn-sync-now" type="button">立即同步</button>
+            </div>
+            <div class="sync-off-row">
+              <button class="clear-btn" id="btn-sync-disable" type="button">在这台设备上关闭同步</button>
+            </div>
+          </div>
+        </section>
+
         <section class="card" aria-label="未来七天">
           <h2 class="section-title">未来 7 天 <span class="hint">每天要复习多少，提前心里有数</span></h2>
           <div class="week-chart" id="week-chart"></div>
@@ -671,7 +731,7 @@
           <ul class="recent-list" id="recent-list"></ul>
         </section>
 
-        <p class="foot-note">记录保存在这台设备上；换手机前，先用下面的「导出数据备份」存一份，再在新手机导入。</p>
+        <p class="foot-note">记录保存在这台设备上，开启云端同步后还会存一份到云端；也可以用下面的备份文件自己留一份。</p>
         <div class="backup-row">
           <button class="btn" id="btn-export" type="button">导出数据备份</button>
           <button class="btn" id="btn-import" type="button">导入备份</button>
@@ -981,10 +1041,16 @@
         return local || seed || { mistakes: [], words: [], updatedAt: 0 };
       }
       var state = loadState();
-      function save() {
-        state.updatedAt = Date.now();
+      function persistLocal() {
         try { window.localStorage.setItem(STORE_KEY, JSON.stringify(state)); return true; }
         catch (e) { return false; /* 存储空间不足或不可用 */ }
+      }
+      /* 本机改动：记下修改时间，存本机，并安排上传云端 */
+      function save() {
+        state.updatedAt = Date.now();
+        var ok = persistLocal();
+        markSyncDirty();
+        return ok;
       }
 
       /* ---------- 复习节奏 ---------- */
@@ -1018,6 +1084,7 @@
         item.due = addDays(todayStr(), gap);
         item.reviews += 1;
         item.lastReviewed = todayStr();
+        item.modifiedAt = Date.now();
         return gap;
       }
 
@@ -1030,6 +1097,369 @@
         if (toastTimer) clearTimeout(toastTimer);
         toastTimer = setTimeout(function () { t.classList.remove("show"); }, 2800);
       }
+
+      /* ---------- 云端同步（Supabase） ----------
+         整份记录打包成一份 JSON 存云端，靠同步码认领同一份数据；
+         本机 localStorage 始终保留，同步失败不影响本地使用。 */
+      var SYNC_URL = "https://orgscuwimmmrzxfbsqag.supabase.co/rest/v1/sync_data";
+      var SYNC_KEY = "sb_publishable_YSybGLPVT9gXLmK0GX2lfQ_5VpHrd7P";
+      var SYNC_CODE_KEY = "cuo-ti-dan-ci-ben-sync-code";
+      var SYNC_META_KEY = "cuo-ti-dan-ci-ben-sync-meta";
+      var syncBusy = false;
+      var syncQueued = false;
+      var syncTimer = null;
+      var syncPhase = "off"; /* off | idle | busy | ok | dirty | error */
+
+      function getSyncCode() {
+        try { return trim(window.localStorage.getItem(SYNC_CODE_KEY) || ""); }
+        catch (e) { return ""; }
+      }
+      function setSyncCode(code) {
+        try {
+          if (code) window.localStorage.setItem(SYNC_CODE_KEY, code);
+          else window.localStorage.removeItem(SYNC_CODE_KEY);
+        } catch (e) { /* 本机存储不可用 */ }
+      }
+      function loadSyncMeta() {
+        try {
+          var raw = window.localStorage.getItem(SYNC_META_KEY);
+          if (raw) {
+            var m = JSON.parse(raw);
+            if (m && typeof m === "object") return m;
+          }
+        } catch (e) { /* 忽略损坏的同步状态 */ }
+        return { syncedUpdatedAt: null, dirty: false, lastOkAt: 0 };
+      }
+      function saveSyncMeta(meta) {
+        try { window.localStorage.setItem(SYNC_META_KEY, JSON.stringify(meta)); }
+        catch (e) { /* 本机存储不可用 */ }
+      }
+      function formatSyncCode(code) {
+        return String(code || "").replace(/(.{4})(?=.)/g, "$1-");
+      }
+      function normalizeSyncCode(raw) {
+        return String(raw || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+      }
+      function generateSyncCode() {
+        var alphabet = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; /* 去掉容易看错的 I L O 0 1 */
+        var code = "";
+        var buf = new Uint32Array(16);
+        if (window.crypto && window.crypto.getRandomValues) window.crypto.getRandomValues(buf);
+        else for (var i = 0; i < buf.length; i++) buf[i] = Math.floor(Math.random() * 4294967296);
+        for (var j = 0; j < 16; j++) code += alphabet[buf[j] % alphabet.length];
+        return code;
+      }
+      function syncTimeText(ms) {
+        if (!ms) return "";
+        var d = new Date(ms);
+        return pad(d.getHours()) + ":" + pad(d.getMinutes());
+      }
+      function renderSync() {
+        var code = getSyncCode();
+        var meta = loadSyncMeta();
+        $("sync-off").hidden = !!code;
+        $("sync-on").hidden = !code;
+        if (code) $("sync-code-text").textContent = formatSyncCode(code);
+        var status = $("sync-status");
+        status.classList.toggle("is-error", syncPhase === "error");
+        if (!code) {
+          status.textContent = "未开启 · 记录只保存在这台设备上";
+        } else if (syncPhase === "busy") {
+          status.innerHTML = "<strong>同步中…</strong>";
+        } else if (syncPhase === "error") {
+          status.innerHTML = "<strong>同步失败</strong> · 本地记录不受影响，下次打开会自动重试，也可以点「立即同步」";
+        } else if (syncPhase === "dirty" || meta.dirty) {
+          status.innerHTML = "<strong>有修改待上传</strong> · 联网后会自动同步到云端";
+        } else if (meta.lastOkAt) {
+          status.innerHTML = "<strong>已同步到云端</strong> · " + syncTimeText(meta.lastOkAt);
+        } else {
+          status.innerHTML = "<strong>已开启云端同步</strong>";
+        }
+        $("btn-sync-now").disabled = syncBusy;
+      }
+      function markSyncDirty() {
+        if (!getSyncCode()) return;
+        var meta = loadSyncMeta();
+        meta.dirty = true;
+        saveSyncMeta(meta);
+        if (syncPhase !== "busy") syncPhase = "dirty";
+        renderSync();
+        scheduleSync(1500);
+      }
+      function scheduleSync(delay) {
+        if (!getSyncCode()) return;
+        if (syncTimer) clearTimeout(syncTimer);
+        syncTimer = setTimeout(function () { syncTimer = null; syncNow(); }, delay);
+      }
+      function syncFetch(url, options) {
+        options = options || {};
+        options.headers = {
+          "apikey": SYNC_KEY,
+          "Authorization": "Bearer " + SYNC_KEY,
+          "Content-Type": "application/json"
+        };
+        if (options.prefer) { options.headers["Prefer"] = options.prefer; delete options.prefer; }
+        var controller = window.AbortController ? new AbortController() : null;
+        var timer = null;
+        if (controller) {
+          options.signal = controller.signal;
+          timer = setTimeout(function () { controller.abort(); }, 20000);
+        }
+        return fetch(url, options).then(function (res) {
+          if (timer) clearTimeout(timer);
+          if (!res.ok) throw new Error("sync http " + res.status);
+          return res;
+        }, function (err) {
+          if (timer) clearTimeout(timer);
+          throw err;
+        });
+      }
+      function bytesToB64(bytes) {
+        var s = "";
+        for (var i = 0; i < bytes.length; i += 0x8000) {
+          s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+        }
+        return btoa(s);
+      }
+      function b64ToBytes(b64) {
+        var s = atob(b64);
+        var bytes = new Uint8Array(s.length);
+        for (var i = 0; i < s.length; i++) bytes[i] = s.charCodeAt(i);
+        return bytes;
+      }
+      function subtleCrypto() {
+        if (!window.crypto || !window.crypto.subtle) throw new Error("no webcrypto");
+        return window.crypto.subtle;
+      }
+      /* 云端只存加密后的记录，行标识也是同步码的哈希：
+         就算有人拿到页面里的公开 key 直接查表，看到的也只是密文 */
+      function syncRowKey(code) {
+        return subtleCrypto().digest("SHA-256", new TextEncoder().encode("cuo-ti-dan-ci-ben:" + code))
+          .then(function (hash) {
+            return Array.prototype.map.call(new Uint8Array(hash), function (b) {
+              return ("0" + b.toString(16)).slice(-2);
+            }).join("");
+          });
+      }
+      function deriveSyncKey(code, salt) {
+        var subtle = subtleCrypto();
+        return subtle.importKey("raw", new TextEncoder().encode(code), "PBKDF2", false, ["deriveKey"])
+          .then(function (base) {
+            return subtle.deriveKey(
+              { name: "PBKDF2", salt: salt, iterations: 100000, hash: "SHA-256" },
+              base, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+          });
+      }
+      function encryptState(code) {
+        var salt = window.crypto.getRandomValues(new Uint8Array(16));
+        var iv = window.crypto.getRandomValues(new Uint8Array(12));
+        return deriveSyncKey(code, salt).then(function (key) {
+          return subtleCrypto().encrypt({ name: "AES-GCM", iv: iv }, key,
+            new TextEncoder().encode(JSON.stringify(state)));
+        }).then(function (cipher) {
+          return {
+            v: 2,
+            updatedAt: state.updatedAt,
+            salt: bytesToB64(salt),
+            iv: bytesToB64(iv),
+            enc: bytesToB64(new Uint8Array(cipher))
+          };
+        });
+      }
+      function decryptState(code, wrapper) {
+        return deriveSyncKey(code, b64ToBytes(wrapper.salt)).then(function (key) {
+          return subtleCrypto().decrypt({ name: "AES-GCM", iv: b64ToBytes(wrapper.iv) }, key,
+            b64ToBytes(wrapper.enc));
+        }).then(function (plain) {
+          var data = normalize(JSON.parse(new TextDecoder().decode(plain)));
+          if (data && typeof wrapper.updatedAt === "number") data.updatedAt = wrapper.updatedAt;
+          return data;
+        });
+      }
+      function fetchCloud(code) {
+        return syncRowKey(code).then(function (rowKey) {
+          var url = SYNC_URL + "?code=eq." + encodeURIComponent(rowKey) + "&select=code,data,updated_at";
+          return syncFetch(url, { method: "GET" });
+        }).then(function (res) { return res.json(); })
+          .then(function (rows) {
+            if (!rows || !rows.length) return null;
+            var data = rows[0].data;
+            if (data && data.enc) return decryptState(code, data);
+            throw new Error("unexpected cloud data");
+          });
+      }
+      function uploadCloud(code) {
+        return Promise.all([syncRowKey(code), encryptState(code)]).then(function (parts) {
+          var body = JSON.stringify({
+            code: parts[0],
+            data: parts[1],
+            updated_at: new Date().toISOString()
+          });
+          return syncFetch(SYNC_URL, {
+            method: "POST",
+            prefer: "resolution=merge-duplicates,return=minimal",
+            body: body
+          });
+        });
+      }
+      function stateCount(s) { return s.mistakes.length + s.words.length; }
+      function pickItem(localItem, remoteItem) {
+        var lm = localItem.modifiedAt || 0, rm = remoteItem.modifiedAt || 0;
+        if (lm !== rm) return lm > rm ? localItem : remoteItem;
+        if ((localItem.reviews || 0) !== (remoteItem.reviews || 0)) {
+          return (localItem.reviews || 0) > (remoteItem.reviews || 0) ? localItem : remoteItem;
+        }
+        return localItem;
+      }
+      /* 两边都改过时按条目合并，尽量不丢记录（删除在这种情况下可能被带回来） */
+      function mergeStates(local, remote) {
+        function mergeList(a, b) {
+          var byId = {}, out = [];
+          a.forEach(function (item) { byId[item.id] = item; });
+          b.forEach(function (item) {
+            byId[item.id] = byId[item.id] ? pickItem(byId[item.id], item) : item;
+          });
+          Object.keys(byId).forEach(function (id) { out.push(byId[id]); });
+          return out;
+        }
+        return {
+          mistakes: mergeList(local.mistakes, remote.mistakes),
+          words: mergeList(local.words, remote.words),
+          updatedAt: Math.max(local.updatedAt || 0, remote.updatedAt || 0)
+        };
+      }
+      function finishSyncOk() {
+        var meta = loadSyncMeta();
+        meta.syncedUpdatedAt = state.updatedAt;
+        meta.dirty = false;
+        meta.lastOkAt = Date.now();
+        saveSyncMeta(meta);
+        syncPhase = "ok";
+        renderSync();
+      }
+      function syncNow() {
+        var code = getSyncCode();
+        if (!code) { syncPhase = "off"; renderSync(); return Promise.resolve(false); }
+        if (syncBusy) { syncQueued = true; return Promise.resolve(false); }
+        /* 复习或编辑进行中先不拉云端，避免把正在用的记录换掉；稍后自动重试 */
+        var formOpen = !$("mistake-form-card").hidden || !$("word-form-card").hidden;
+        if (session || formOpen) { scheduleSync(5000); return Promise.resolve(false); }
+        syncBusy = true;
+        syncPhase = "busy";
+        renderSync();
+        var meta = loadSyncMeta();
+        return fetchCloud(code).then(function (cloud) {
+          if (cloud && stateCount(cloud) > 0 && stateCount(state) === 0) {
+            state = cloud;
+            persistLocal();
+            renderAll();
+            return null;
+          }
+          if (cloud && cloud.updatedAt > state.updatedAt && !meta.dirty &&
+              meta.syncedUpdatedAt !== null && cloud.updatedAt !== meta.syncedUpdatedAt) {
+            /* 云端比本机新，且本机没有未上传的修改：用云端覆盖本机 */
+            state = cloud;
+            persistLocal();
+            renderAll();
+            return null;
+          }
+          if (cloud && cloud.updatedAt !== state.updatedAt &&
+              (meta.syncedUpdatedAt === null || cloud.updatedAt !== meta.syncedUpdatedAt) &&
+              stateCount(cloud) > 0 && stateCount(state) > 0 &&
+              (meta.dirty || meta.syncedUpdatedAt === null)) {
+            /* 两边都改过（或第一次接入已有数据的同步码）：合并后上传 */
+            state = mergeStates(state, cloud);
+            state.updatedAt = Date.now();
+            persistLocal();
+            renderAll();
+            return uploadCloud(code);
+          }
+          if (!cloud || cloud.updatedAt < state.updatedAt || meta.dirty ||
+              (meta.syncedUpdatedAt === null && stateCount(state) > 0)) {
+            if (!state.updatedAt) state.updatedAt = Date.now();
+            persistLocal();
+            return uploadCloud(code);
+          }
+          return null; /* 云端与本机一致 */
+        }).then(function () {
+          syncBusy = false;
+          finishSyncOk();
+          if (syncQueued) { syncQueued = false; return syncNow(); }
+          return true;
+        }).catch(function () {
+          syncBusy = false;
+          syncPhase = "error";
+          renderSync();
+          return false;
+        });
+      }
+      $("btn-sync-enable").addEventListener("click", function () {
+        var code = generateSyncCode();
+        setSyncCode(code);
+        saveSyncMeta({ syncedUpdatedAt: null, dirty: true, lastOkAt: 0 });
+        syncPhase = "dirty";
+        renderSync();
+        toast("同步码已生成，记得保存好");
+        syncNow();
+      });
+      $("btn-sync-join").addEventListener("click", function () {
+        var code = normalizeSyncCode($("sync-code-input").value);
+        if (code.length < 12) { toast("同步码不完整，检查一下再接入"); $("sync-code-input").focus(); return; }
+        setSyncCode(code);
+        saveSyncMeta({ syncedUpdatedAt: null, dirty: false, lastOkAt: 0 });
+        $("sync-code-input").value = "";
+        renderSync();
+        syncNow().then(function (ok) {
+          if (ok) toast("已接入，记录会和云端保持一致");
+        });
+      });
+      $("sync-code-input").addEventListener("keydown", function (ev) {
+        if (ev.key === "Enter") { ev.preventDefault(); $("btn-sync-join").click(); }
+      });
+      $("btn-sync-now").addEventListener("click", function () { syncNow(); });
+      $("btn-sync-copy").addEventListener("click", function () {
+        var code = formatSyncCode(getSyncCode());
+        function done() { toast("同步码已复制"); }
+        function fallback() {
+          var ta = document.createElement("textarea");
+          ta.value = code;
+          ta.style.position = "fixed";
+          ta.style.opacity = "0";
+          document.body.appendChild(ta);
+          ta.select();
+          try { document.execCommand("copy"); done(); }
+          catch (e) { toast("复制不了，长按同步码手动复制"); }
+          document.body.removeChild(ta);
+        }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(code).then(done, fallback);
+        } else fallback();
+      });
+      var syncDisableArmed = false, syncDisableTimer = null;
+      $("btn-sync-disable").addEventListener("click", function () {
+        var btn = $("btn-sync-disable");
+        if (!syncDisableArmed) {
+          syncDisableArmed = true;
+          btn.textContent = "关闭后这台设备不再同步，云端记录还在。再点一次确认";
+          btn.classList.add("armed");
+          syncDisableTimer = setTimeout(function () {
+            syncDisableArmed = false;
+            btn.textContent = "在这台设备上关闭同步";
+            btn.classList.remove("armed");
+          }, 4000);
+          return;
+        }
+        clearTimeout(syncDisableTimer);
+        syncDisableArmed = false;
+        btn.textContent = "在这台设备上关闭同步";
+        btn.classList.remove("armed");
+        setSyncCode("");
+        saveSyncMeta({ syncedUpdatedAt: null, dirty: false, lastOkAt: 0 });
+        syncPhase = "off";
+        renderSync();
+        toast("已关闭同步，本机记录还在");
+      });
+      window.addEventListener("online", function () { scheduleSync(500); });
 
       /* ---------- 标签页 ---------- */
       var currentTab = "today";
@@ -1410,6 +1840,7 @@
               m.reason = trim($("m-reason").value);
               m.solution = trim($("m-solution").value);
               if (pendingPhoto) m.photo = pendingPhoto; else delete m.photo;
+              m.modifiedAt = Date.now();
               savedItem = m;
             }
           });
@@ -1423,7 +1854,8 @@
             createdAt: todayStr(),
             due: todayStr(),
             level: 0,
-            reviews: 0
+            reviews: 0,
+            modifiedAt: Date.now()
           };
           if (pendingPhoto) savedItem.photo = pendingPhoto;
           state.mistakes.push(savedItem);
@@ -1651,6 +2083,7 @@
               w.phonetic = trim($("w-phonetic").value);
               w.meaning = meaning;
               w.example = trim($("w-example").value);
+              w.modifiedAt = Date.now();
             }
           });
           toast("单词已保存");
@@ -1664,7 +2097,8 @@
             createdAt: todayStr(),
             due: todayStr(),
             level: 0,
-            reviews: 0
+            reviews: 0,
+            modifiedAt: Date.now()
           });
           toast("已加入，今天就可以背它");
         }
@@ -1831,7 +2265,7 @@
       }
 
       $("btn-export").addEventListener("click", function () {
-        save();
+        persistLocal();
         var blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json;charset=utf-8" });
         triggerDownload(URL.createObjectURL(blob), "错题单词本备份-" + todayStr() + ".json");
         toast("备份已导出");
@@ -1891,6 +2325,9 @@
       $("review-overlay").hidden = true;
       renderAll();
       switchTab("today");
+      /* 打开页面时先和云端对一次：云端更新就拉下来，本机有未上传的就传上去 */
+      renderSync();
+      if (getSyncCode()) syncNow();
     })();
     </script>
   </body>
