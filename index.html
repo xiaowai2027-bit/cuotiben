@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
     <link rel="icon" href="data:," />
-    <title>错题单词本 · 下载版</title>
+    <title>错题单词本</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&family=Noto+Serif+SC:wght@600;900&display=swap" rel="stylesheet" />
@@ -24,8 +24,6 @@
         --teal-soft: #dff0ea;
         --amber: #9a650f;
         --amber-soft: #f7ecd2;
-        --dark-card: #1f332b;
-        --dark-card-ink: #edf4ef;
         --shadow: 0 8px 26px rgba(29, 52, 44, 0.10);
         --nav-h: 64px;
       }
@@ -43,8 +41,6 @@
           --teal-soft: #1e3530;
           --amber: #dfb45c;
           --amber-soft: #38301c;
-          --dark-card: #e7efe9;
-          --dark-card-ink: #1d2a26;
           --shadow: 0 8px 26px rgba(0, 0, 0, 0.45);
         }
       }
@@ -132,44 +128,6 @@
       .chip-red { background: var(--red-soft); color: var(--red); }
       .chip-teal { background: var(--teal-soft); color: var(--teal); }
       .chip-amber { background: var(--amber-soft); color: var(--amber); }
-
-      /* ---------- 下载卡 ---------- */
-      .download-card {
-        background: var(--dark-card);
-        color: var(--dark-card-ink);
-        border-radius: 16px;
-        padding: 18px 16px 14px;
-        box-shadow: var(--shadow);
-        margin-bottom: 14px;
-      }
-      .download-card h1 {
-        font-family: "Noto Serif SC", "Songti SC", serif;
-        font-weight: 900;
-        font-size: 1.35rem;
-        margin: 0 0 4px;
-      }
-      .download-card p { margin: 0 0 14px; font-size: 0.9rem; opacity: 0.88; }
-      .dl-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-      .dl-actions .btn-primary { background: var(--red); color: #fff; flex: 1 1 100%; font-size: 1.02rem; min-height: 52px; }
-      @media (prefers-color-scheme: dark) { .dl-actions .btn-primary { color: #2a1712; } }
-      .dl-actions .btn-ghost {
-        background: transparent;
-        color: var(--dark-card-ink);
-        border-color: rgba(140, 160, 148, 0.55);
-        font-weight: 500;
-        flex: 1 1 40%;
-      }
-      .dl-steps { margin: 14px 0 2px; padding: 0; list-style: none; font-size: 0.84rem; opacity: 0.88; counter-reset: step; }
-      .dl-steps li { padding: 3px 0 3px 24px; position: relative; }
-      .dl-steps li::before {
-        content: counter(step);
-        counter-increment: step;
-        position: absolute; left: 0; top: 4px;
-        width: 17px; height: 17px; border-radius: 50%;
-        background: var(--red); color: #fff;
-        font-size: 0.68rem; font-weight: 700;
-        display: flex; align-items: center; justify-content: center;
-      }
 
       /* ---------- 今日 ---------- */
       .today-head { display: flex; align-items: flex-start; gap: 14px; }
@@ -562,6 +520,8 @@
       .review-done p { color: var(--ink-soft); margin: 0 0 22px; }
 
       .foot-note { text-align: center; color: var(--ink-soft); font-size: 0.8rem; margin-top: 18px; }
+      .backup-row { display: flex; gap: 8px; margin-top: 12px; }
+      .backup-row .btn { flex: 1; background: var(--paper); border-color: var(--line); color: var(--ink-soft); font-weight: 500; font-size: 0.9rem; min-height: 44px; }
       .clear-row { text-align: center; margin-top: 6px; }
       .clear-btn {
         border: none;
@@ -600,8 +560,6 @@
       }
       @media (min-width: 700px) {
         .wrap { padding-top: 26px; }
-        .dl-actions .btn-primary { flex: 1 1 auto; }
-        .dl-actions .btn-ghost { flex: 0 1 auto; }
       }
     </style>
   </head>
@@ -610,22 +568,6 @@
 
       <!-- ================= 今日 ================= -->
       <section id="view-today" aria-label="今日">
-        <section class="download-card" aria-label="下载到手机">
-          <h1>错题单词本 · 下载版</h1>
-          <p>把错题本和背单词合在一起，下载成一个文件存到手机上，打开就能用；记录保存在手机本地，不用联网。</p>
-          <div class="dl-actions">
-            <button class="btn btn-primary" id="btn-download" type="button">下载到手机</button>
-            <button class="btn btn-ghost" id="btn-export" type="button">导出数据备份</button>
-            <button class="btn btn-ghost" id="btn-import" type="button">导入备份</button>
-            <input type="file" id="import-file" accept=".json,application/json" hidden />
-          </div>
-          <ol class="dl-steps">
-            <li>点「下载到手机」，得到一个「错题单词本.html」文件</li>
-            <li>在手机的「文件」或「下载」里点开它，就能开始记</li>
-            <li>想更快打开：在浏览器菜单里选「添加到主屏幕」，就像一个小应用</li>
-          </ol>
-        </section>
-
         <section class="card" aria-label="今日复习">
           <div class="today-head">
             <div>
@@ -673,7 +615,12 @@
           <ul class="recent-list" id="recent-list"></ul>
         </section>
 
-        <p class="foot-note">记录保存在这台设备上；换手机前，先用上面的「导出数据备份」存一份，再在新手机导入。</p>
+        <p class="foot-note">记录保存在这台设备上；换手机前，先用下面的「导出数据备份」存一份，再在新手机导入。</p>
+        <div class="backup-row">
+          <button class="btn" id="btn-export" type="button">导出数据备份</button>
+          <button class="btn" id="btn-import" type="button">导入备份</button>
+          <input type="file" id="import-file" accept=".json,application/json" hidden />
+        </div>
         <div class="clear-row">
           <button class="clear-btn" id="btn-clear" type="button">清空全部记录</button>
         </div>
@@ -1559,7 +1506,7 @@
       $("btn-review-mistakes").addEventListener("click", function () { startReview("mistakes"); });
       $("btn-review-words").addEventListener("click", function () { startReview("words"); });
 
-      /* ---------- 下载 / 备份 ---------- */
+      /* ---------- 备份 ---------- */
       function triggerDownload(url, filename) {
         var a = document.createElement("a");
         a.href = url;
@@ -1569,19 +1516,6 @@
         document.body.removeChild(a);
         setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
       }
-
-      $("btn-download").addEventListener("click", function () {
-        save();
-        var html = document.documentElement.outerHTML;
-        var seedJson = JSON.stringify(state).replace(/</g, "\\u003c");
-        var re = /(<script id="seed-data"[^>]*>)[\s\S]*?(<\/script>)/;
-        if (re.test(html)) {
-          html = html.replace(re, function (m, open, close) { return open + seedJson + close; });
-        }
-        var blob = new Blob(["<!DOCTYPE html>\n" + html], { type: "text/html;charset=utf-8" });
-        triggerDownload(URL.createObjectURL(blob), "错题单词本.html");
-        toast("已下载「错题单词本.html」，在手机文件里打开就能用");
-      });
 
       $("btn-export").addEventListener("click", function () {
         save();
