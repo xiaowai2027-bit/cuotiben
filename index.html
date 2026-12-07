@@ -2,7 +2,7 @@
 <html lang="zh-CN">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" media="(prefers-color-scheme: light)" content="#e9efec" />
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#111613" />
@@ -51,7 +51,7 @@
           --shadow: 0 8px 26px rgba(0, 0, 0, 0.45);
         }
       }
-      * { box-sizing: border-box; }
+      * { box-sizing: border-box; touch-action: pan-x pan-y; }
       [hidden] { display: none !important; }
       html { -webkit-text-size-adjust: 100%; background: var(--bg); }
       body {
@@ -65,6 +65,7 @@
         font-size: 16px;
       }
       button, input, select, textarea { font: inherit; color: inherit; }
+      input, select, textarea { font-size: 16px; }
       button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
       button, select, input:not([type="file"]) { min-height: 44px; }
       :focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
@@ -90,7 +91,6 @@
         gap: 8px;
         text-decoration: none;
       }
-      .btn:active { transform: scale(0.985); }
       .btn-red { background: var(--red); color: #fff; }
       .btn-teal { background: var(--teal); color: #fff; }
       @media (prefers-color-scheme: dark) {
@@ -216,8 +216,11 @@
         margin: 0;
       }
       .page-head p { margin: 4px 0 0; color: var(--ink-soft); font-size: 0.88rem; }
-      .head-actions { display: flex; gap: 8px; margin-top: 14px; }
-      .head-actions .btn { flex: 1; min-height: 52px; font-size: 1rem; }
+      .head-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 14px; }
+      .head-actions .btn { min-height: 52px; font-size: 1rem; }
+      .head-actions .btn-photo { grid-column: 1 / -1; min-height: 56px; font-size: 1.05rem; }
+      .btn svg { width: 22px; height: 22px; flex: none; }
+      .btn:disabled { opacity: 0.55; cursor: default; }
 
       .search-input {
         width: 100%;
@@ -343,6 +346,51 @@
       .reason-chip:active { background: var(--red-soft); color: var(--red); }
       .form-actions { display: flex; gap: 8px; }
       .form-actions .btn-main { flex: 1; min-height: 52px; font-size: 1rem; }
+
+      /* ---------- 拍照识别 ---------- */
+      .ocr-panel {
+        background: var(--paper-2);
+        border: 1px dashed var(--line);
+        border-radius: 12px;
+        padding: 12px;
+      }
+      .ocr-actions { display: flex; gap: 8px; }
+      .ocr-actions .btn { flex: 1; min-height: 50px; }
+      .ocr-hint { font-size: 0.8rem; color: var(--ink-soft); margin: 8px 2px 0; }
+      .ocr-status { font-size: 0.88rem; font-weight: 700; color: var(--red); margin: 8px 2px 0; }
+      .photo-preview { margin-top: 10px; }
+      .photo-preview img {
+        display: block;
+        width: 100%;
+        max-height: 260px;
+        object-fit: contain;
+        background: var(--paper);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+      }
+      .photo-preview .text-btn { color: var(--red); font-weight: 700; padding-left: 2px; }
+      .item-photo {
+        display: block;
+        width: 100%;
+        max-height: 240px;
+        object-fit: contain;
+        background: var(--paper-2);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        margin-top: 10px;
+      }
+      .review-photo {
+        display: block;
+        width: 100%;
+        max-height: 48vh;
+        object-fit: contain;
+        background: var(--paper-2);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        margin-top: 12px;
+      }
+      .empty-actions { display: flex; flex-direction: column; gap: 8px; align-items: center; }
+      .empty-actions .btn { width: 100%; max-width: 300px; }
 
       /* ---------- 底部标签页 ---------- */
       .tabbar {
@@ -565,7 +613,6 @@
       #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
       @media (prefers-reduced-motion: reduce) {
         .ring-fill, .progress-fill, #toast, .btn { transition: none; }
-        .btn:active { transform: none; }
       }
       @media (min-width: 700px) {
         .wrap { padding-top: calc(26px + env(safe-area-inset-top, 0px)); }
@@ -641,7 +688,11 @@
           <h2>错题本</h2>
           <p id="mistake-count">还没有错题</p>
           <div class="head-actions">
-            <button class="btn btn-red" id="btn-add-mistake" type="button">＋ 添加错题</button>
+            <button class="btn btn-red btn-photo" id="btn-photo-mistake" type="button">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h2.5l1.8-2.5h7.4L17.5 8H20a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.6"/></svg>
+              拍照识别错题
+            </button>
+            <button class="btn" id="btn-add-mistake" type="button">＋ 手动添加</button>
             <button class="btn" id="btn-review-mistakes" type="button">复习错题</button>
           </div>
         </div>
@@ -649,6 +700,24 @@
         <section class="card form-card" id="mistake-form-card" hidden>
           <h3 class="section-title" id="mistake-form-title">添加错题</h3>
           <form class="form-grid" id="mistake-form">
+            <div class="ocr-panel">
+              <span class="field-lab">拍照识别 <span class="opt">拍下题目，文字会自动填到下面</span></span>
+              <div class="ocr-actions">
+                <button class="btn btn-red" id="btn-ocr-camera" type="button">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h2.5l1.8-2.5h7.4L17.5 8H20a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.6"/></svg>
+                  拍照
+                </button>
+                <button class="btn" id="btn-ocr-album" type="button">从相册选</button>
+              </div>
+              <input type="file" id="m-photo-camera" accept="image/*" capture="environment" hidden />
+              <input type="file" id="m-photo-album" accept="image/*" hidden />
+              <p class="ocr-status" id="ocr-status" hidden></p>
+              <div class="photo-preview" id="m-photo-preview" hidden>
+                <img id="m-photo-img" alt="这道错题的照片" />
+                <button class="text-btn" id="btn-remove-photo" type="button">删除这张照片</button>
+              </div>
+              <p class="ocr-hint">照片会和错题一起保存，复习时能看到原题。第一次识别要联网下载识别包，会等一会儿；公式和图形识别不准时，看照片就行。</p>
+            </div>
             <div>
               <label class="field-lab" for="m-subject">科目</label>
               <select class="field" id="m-subject">
@@ -660,7 +729,7 @@
             </div>
             <div>
               <label class="field-lab" for="m-question">题目 / 知识点</label>
-              <textarea class="field" id="m-question" placeholder="把题目抄下来，或者写清是哪个知识点" required></textarea>
+              <textarea class="field" id="m-question" placeholder="拍照识别的文字会填到这里，也可以自己抄题目或写知识点"></textarea>
             </div>
             <div>
               <label class="field-lab" for="m-reason">错因 <span class="opt">点下面的词可以快速填</span></label>
@@ -684,7 +753,10 @@
         <div class="empty" id="mistake-empty" hidden>
           <span class="seal">错题</span>
           <p id="mistake-empty-text">还没有错题。做错一道，就记一道——错因写清楚，比多刷十道题有用。</p>
-          <button class="btn btn-red" id="btn-add-mistake-empty" type="button">添加第一道错题</button>
+          <div class="empty-actions">
+            <button class="btn btn-red" id="btn-photo-mistake-empty" type="button">拍照识别第一道错题</button>
+            <button class="btn btn-quiet" id="btn-add-mistake-empty" type="button">手动添加</button>
+          </div>
         </div>
       </section>
 
@@ -769,6 +841,7 @@
           <div class="review-card" id="rv-card">
             <div id="rv-badge"></div>
             <div class="review-q" id="rv-question"></div>
+            <img class="review-photo" id="rv-photo" alt="这道错题的照片" hidden />
             <div class="review-phonetic" id="rv-phonetic" hidden></div>
             <div class="review-speak" id="rv-speak-row" hidden>
               <button class="btn btn-quiet" id="rv-speak" type="button">朗读这个单词</button>
@@ -806,6 +879,18 @@
     <script>
     (function () {
       "use strict";
+
+      /* 锁定大小：双指捏合、双击、双击触摸都不放大缩小，按哪里都不变 */
+      ["gesturestart", "gesturechange", "gestureend"].forEach(function (type) {
+        document.addEventListener(type, function (e) { e.preventDefault(); }, { passive: false });
+      });
+      document.addEventListener("touchmove", function (e) {
+        if (e.touches && e.touches.length > 1) e.preventDefault();
+      }, { passive: false });
+      document.addEventListener("dblclick", function (e) { e.preventDefault(); }, { passive: false });
+      document.addEventListener("wheel", function (e) {
+        if (e.ctrlKey || e.metaKey) e.preventDefault();
+      }, { passive: false });
 
       /* 全屏（添加到主屏幕后无浏览器栏）：浅色模式下状态栏改回深色文字，
          并生成一个主屏幕图标，免得桌面上只剩网页截图 */
@@ -898,8 +983,8 @@
       var state = loadState();
       function save() {
         state.updatedAt = Date.now();
-        try { window.localStorage.setItem(STORE_KEY, JSON.stringify(state)); }
-        catch (e) { /* 存储不可用时仅保留在本次打开期间 */ }
+        try { window.localStorage.setItem(STORE_KEY, JSON.stringify(state)); return true; }
+        catch (e) { return false; /* 存储空间不足或不可用 */ }
       }
 
       /* ---------- 复习节奏 ---------- */
@@ -1159,6 +1244,7 @@
           ? "没有找到符合的错题，换个关键词或科目试试。"
           : "还没有错题。做错一道，就记一道——错因写清楚，比多刷十道题有用。";
         $("btn-add-mistake-empty").hidden = state.mistakes.length > 0;
+        $("btn-photo-mistake-empty").hidden = state.mistakes.length > 0;
 
         list.forEach(function (m) {
           var li = el("li", "item");
@@ -1169,6 +1255,13 @@
           meta.appendChild(el("span", "chip", levelLabel(m) + (m.reviews ? " · 复习过 " + m.reviews + " 次" : "")));
           li.appendChild(meta);
           li.appendChild(el("div", "item-main", m.question));
+          if (m.photo) {
+            var photo = el("img", "item-photo");
+            photo.src = m.photo;
+            photo.alt = "这道错题的照片";
+            photo.loading = "lazy";
+            li.appendChild(photo);
+          }
 
           var hasDetail = trim(m.reason) || trim(m.solution);
           var detailBtn = null;
@@ -1259,21 +1352,26 @@
       }
       function closeMistakeForm() {
         editingMistakeId = null;
+        pendingPhoto = null;
         $("mistake-form").reset();
+        updatePhotoPreview();
+        setOcrStatus("");
         $("mistake-form-title").textContent = "添加错题";
         $("m-submit").textContent = "保存错题";
         $("mistake-form-card").hidden = true;
       }
       function startEditMistake(m) {
         editingMistakeId = m.id;
+        pendingPhoto = m.photo || null;
         $("m-subject").value = m.subject || "其他";
         $("m-question").value = m.question || "";
         $("m-reason").value = m.reason || "";
         $("m-solution").value = m.solution || "";
+        updatePhotoPreview();
+        setOcrStatus("");
         $("mistake-form-title").textContent = "编辑错题";
         $("m-submit").textContent = "保存修改";
         openMistakeForm();
-        $("m-question").focus();
       }
       $("btn-add-mistake").addEventListener("click", function () {
         if (!$("mistake-form-card").hidden && !editingMistakeId) { closeMistakeForm(); return; }
@@ -1298,8 +1396,12 @@
       });
       $("mistake-form").addEventListener("submit", function (ev) {
         ev.preventDefault();
+        if (ocrBusy) { toast("正在识别，等识别完再保存"); return; }
         var question = trim($("m-question").value);
-        if (!question) { $("m-question").focus(); return; }
+        if (!question && pendingPhoto) question = "看照片做这道题";
+        if (!question) { toast("先拍照识别，或者把题目写下来"); $("m-question").focus(); return; }
+        var savedItem = null;
+        var wasEditing = !!editingMistakeId;
         if (editingMistakeId) {
           state.mistakes.forEach(function (m) {
             if (m.id === editingMistakeId) {
@@ -1307,11 +1409,12 @@
               m.question = question;
               m.reason = trim($("m-reason").value);
               m.solution = trim($("m-solution").value);
+              if (pendingPhoto) m.photo = pendingPhoto; else delete m.photo;
+              savedItem = m;
             }
           });
-          toast("错题已保存");
         } else {
-          state.mistakes.push({
+          savedItem = {
             id: uid(),
             subject: $("m-subject").value,
             question: question,
@@ -1321,12 +1424,181 @@
             due: todayStr(),
             level: 0,
             reviews: 0
-          });
-          toast("已记下，今天就可以复习它");
+          };
+          if (pendingPhoto) savedItem.photo = pendingPhoto;
+          state.mistakes.push(savedItem);
         }
-        save(); closeMistakeForm(); renderAll();
+        if (!save() && savedItem && savedItem.photo) {
+          /* 本机空间不够存照片时，保住文字，别整条丢掉 */
+          delete savedItem.photo;
+          save();
+          toast("照片太大没能存上，文字已经保存");
+        } else {
+          toast(wasEditing ? "错题已保存" : "已记下，今天就可以复习它");
+        }
+        closeMistakeForm(); renderAll();
       });
       $("mistake-search").addEventListener("input", renderMistakes);
+
+      /* ---------- 拍照识别错题（本机 OCR，照片随错题一起保存） ---------- */
+      var pendingPhoto = null; /* 当前表单里待保存的照片（压缩后的 data URL） */
+      var ocrBusy = false;
+      var tesseractPromise = null;
+
+      function setOcrStatus(msg) {
+        var s = $("ocr-status");
+        s.textContent = msg || "";
+        s.hidden = !msg;
+      }
+      function updatePhotoPreview() {
+        var box = $("m-photo-preview");
+        if (pendingPhoto) {
+          $("m-photo-img").src = pendingPhoto;
+          box.hidden = false;
+        } else {
+          $("m-photo-img").removeAttribute("src");
+          box.hidden = true;
+        }
+      }
+      function setOcrBusy(busy) {
+        ocrBusy = busy;
+        $("btn-ocr-camera").disabled = busy;
+        $("btn-ocr-album").disabled = busy;
+        $("btn-photo-mistake").disabled = busy;
+      }
+
+      function openPhotoCapture() {
+        if ($("mistake-form-card").hidden || editingMistakeId) {
+          closeMistakeForm();
+          openMistakeForm();
+        }
+        $("m-photo-camera").click();
+      }
+      $("btn-photo-mistake").addEventListener("click", openPhotoCapture);
+      $("btn-photo-mistake-empty").addEventListener("click", openPhotoCapture);
+      $("btn-ocr-camera").addEventListener("click", function () { $("m-photo-camera").click(); });
+      $("btn-ocr-album").addEventListener("click", function () { $("m-photo-album").click(); });
+      $("btn-remove-photo").addEventListener("click", function () {
+        pendingPhoto = null;
+        updatePhotoPreview();
+        setOcrStatus("");
+      });
+      ["m-photo-camera", "m-photo-album"].forEach(function (id) {
+        $(id).addEventListener("change", function () {
+          var input = $(id);
+          var file = input.files && input.files[0];
+          input.value = "";
+          if (file) processPhoto(file);
+        });
+      });
+
+      function loadImageFile(file) {
+        return new Promise(function (resolve, reject) {
+          var url = URL.createObjectURL(file);
+          var img = new Image();
+          img.onload = function () { URL.revokeObjectURL(url); resolve(img); };
+          img.onerror = function () { URL.revokeObjectURL(url); reject(new Error("bad image")); };
+          img.src = url;
+        });
+      }
+      function drawScaled(img, maxSide) {
+        var scale = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
+        var canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+        canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+        canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+        return canvas;
+      }
+      function compressPhoto(img) {
+        var dataUrl = drawScaled(img, 1100).toDataURL("image/jpeg", 0.68);
+        if (dataUrl.length > 480000) dataUrl = drawScaled(img, 800).toDataURL("image/jpeg", 0.55);
+        return dataUrl;
+      }
+      function ocrImageData(img) {
+        /* 灰度 + 拉开对比度，印刷体识别更准 */
+        var canvas = drawScaled(img, 2000);
+        var ctx = canvas.getContext("2d");
+        try {
+          var data = ctx.getImageData(0, 0, canvas.width, canvas.height);
+          var px = data.data;
+          for (var i = 0; i < px.length; i += 4) {
+            var gray = 0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2];
+            var v = (gray - 128) * 1.35 + 128;
+            v = v < 0 ? 0 : (v > 255 ? 255 : v);
+            px[i] = px[i + 1] = px[i + 2] = v;
+          }
+          ctx.putImageData(data, 0, 0);
+        } catch (e) { /* 处理失败就用原图识别 */ }
+        return canvas.toDataURL("image/jpeg", 0.92);
+      }
+      function cleanOcrText(text) {
+        var lines = String(text || "").split(/\n/).map(function (line) {
+          var s = trim(line);
+          /* 去掉汉字之间被识别硬加的空格 */
+          var prev;
+          do { prev = s; s = s.replace(/([\u4e00-\u9fff])\s+(?=[\u4e00-\u9fff])/g, "$1"); } while (s !== prev);
+          return s;
+        }).filter(function (line) { return line.length > 0; });
+        return lines.join("\n");
+      }
+      function loadTesseract() {
+        if (window.Tesseract) return Promise.resolve(window.Tesseract);
+        if (!tesseractPromise) {
+          tesseractPromise = new Promise(function (resolve, reject) {
+            var script = document.createElement("script");
+            script.src = "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js";
+            script.onload = function () {
+              if (window.Tesseract) resolve(window.Tesseract);
+              else reject(new Error("no tesseract"));
+            };
+            script.onerror = function () { tesseractPromise = null; reject(new Error("load failed")); };
+            document.head.appendChild(script);
+          });
+        }
+        return tesseractPromise;
+      }
+
+      function processPhoto(file) {
+        if (ocrBusy) return;
+        if (file.type && file.type.indexOf("image/") !== 0) {
+          toast("选的不是照片，再试一次");
+          return;
+        }
+        setOcrBusy(true);
+        setOcrStatus("正在读取照片…");
+        loadImageFile(file).then(function (img) {
+          pendingPhoto = compressPhoto(img);
+          updatePhotoPreview();
+          setOcrStatus("正在准备识别…第一次要下载识别包，会等一会儿");
+          return loadTesseract().then(function (Tesseract) {
+            return Tesseract.recognize(ocrImageData(img), "chi_sim+eng", {
+              logger: function (m) {
+                if (m.status === "recognizing text") {
+                  setOcrStatus("正在识别文字… " + Math.round((m.progress || 0) * 100) + "%");
+                } else if (m.status && m.status.indexOf("loading") >= 0) {
+                  setOcrStatus("正在下载识别包…第一次会久一点，别关页面");
+                }
+              }
+            });
+          });
+        }).then(function (result) {
+          var text = cleanOcrText(result && result.data && result.data.text);
+          if (text) {
+            var ta = $("m-question");
+            ta.value = trim(ta.value) ? trim(ta.value) + "\n" + text : text;
+            setOcrStatus("识别完成，检查一下题目，没问题就选科目保存。");
+            toast("识别完成");
+          } else {
+            setOcrStatus("没识别出文字，照片已经留下了——可以手动把题目写下来，或者换个角度重拍。");
+          }
+        }).catch(function () {
+          if (pendingPhoto) {
+            setOcrStatus("识别没成功（可能是没联网），照片已经留下了，可以手动把题目写下来。");
+          } else {
+            setOcrStatus("这张照片没能打开，换一张试试。");
+          }
+        }).then(function () { setOcrBusy(false); });
+      }
 
       /* ---------- 单词表单 ---------- */
       var editingWordId = null;
@@ -1462,6 +1734,9 @@
         badge.appendChild(el("span", "chip", levelLabel(item)));
 
         $("rv-question").textContent = isWord ? item.word : item.question;
+        var rvPhoto = $("rv-photo");
+        if (!isWord && item.photo) { rvPhoto.src = item.photo; rvPhoto.hidden = false; }
+        else { rvPhoto.removeAttribute("src"); rvPhoto.hidden = true; }
         var ph = $("rv-phonetic");
         ph.hidden = !(isWord && trim(item.phonetic));
         ph.textContent = isWord ? (item.phonetic || "") : "";
