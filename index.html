@@ -4,6 +4,13 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#e9efec" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#111613" />
+    <!-- 全屏模式：添加到主屏幕后以独立应用打开，不显示浏览器地址栏和工具栏 -->
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="错题单词本" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <link rel="icon" href="data:," />
     <title>错题单词本</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -46,9 +53,11 @@
       }
       * { box-sizing: border-box; }
       [hidden] { display: none !important; }
-      html { -webkit-text-size-adjust: 100%; }
+      html { -webkit-text-size-adjust: 100%; background: var(--bg); }
       body {
         margin: 0;
+        min-height: 100vh;
+        min-height: 100dvh;
         background: var(--bg);
         color: var(--ink);
         font-family: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
@@ -63,7 +72,7 @@
       .wrap {
         max-width: 760px;
         margin: 0 auto;
-        padding: 16px 14px calc(var(--nav-h) + env(safe-area-inset-bottom, 0px) + 28px);
+        padding: calc(16px + env(safe-area-inset-top, 0px)) 14px calc(var(--nav-h) + env(safe-area-inset-bottom, 0px) + 28px);
       }
 
       /* ---------- 通用 ---------- */
@@ -406,7 +415,7 @@
       .review-inner {
         max-width: 640px;
         margin: 0 auto;
-        padding: 16px 14px calc(env(safe-area-inset-bottom, 0px) + 24px);
+        padding: calc(16px + env(safe-area-inset-top, 0px)) 14px calc(env(safe-area-inset-bottom, 0px) + 24px);
         min-height: 100%;
         display: flex;
         flex-direction: column;
@@ -559,7 +568,7 @@
         .btn:active { transform: none; }
       }
       @media (min-width: 700px) {
-        .wrap { padding-top: 26px; }
+        .wrap { padding-top: calc(26px + env(safe-area-inset-top, 0px)); }
       }
     </style>
   </head>
@@ -797,6 +806,35 @@
     <script>
     (function () {
       "use strict";
+
+      /* 全屏（添加到主屏幕后无浏览器栏）：浅色模式下状态栏改回深色文字，
+         并生成一个主屏幕图标，免得桌面上只剩网页截图 */
+      try {
+        var sbMeta = document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]');
+        if (sbMeta && window.matchMedia && !window.matchMedia("(prefers-color-scheme: dark)").matches) {
+          sbMeta.setAttribute("content", "default");
+        }
+        var iconCanvas = document.createElement("canvas");
+        iconCanvas.width = 180;
+        iconCanvas.height = 180;
+        var g = iconCanvas.getContext("2d");
+        if (g) {
+          g.fillStyle = "#1d2a26";
+          g.fillRect(0, 0, 180, 180);
+          g.fillStyle = "#5cbfa9";
+          g.fillRect(0, 166, 180, 14);
+          g.fillStyle = "#e7efe9";
+          g.font = "900 60px 'Noto Serif SC', 'Songti SC', serif";
+          g.textAlign = "center";
+          g.textBaseline = "middle";
+          g.fillText("错", 90, 46);
+          g.fillText("词", 90, 114);
+          var iconLink = document.createElement("link");
+          iconLink.rel = "apple-touch-icon";
+          iconLink.href = iconCanvas.toDataURL("image/png");
+          document.head.appendChild(iconLink);
+        }
+      } catch (e) { /* 图标生成失败不影响使用 */ }
 
       var STORE_KEY = "cuo-ti-dan-ci-ben-v1";
       var WEEKDAYS = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
